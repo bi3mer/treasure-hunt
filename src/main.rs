@@ -22,16 +22,18 @@ const BOARD_TOP: i32 = 80;
 const BOARD_SIZE: i32 = BOARD_CELLS as i32 * CELL_SIZE + (BOARD_CELLS as i32 - 1) * CELL_GAP; // pixels per side
 const BOARD_LEFT: i32 = (SCREEN_WIDTH - BOARD_SIZE) / 2;
 
+#[derive(PartialEq)]
 enum GameState {
   Playing,
   Loss,
   Won,
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, PartialEq)]
 enum BoardType {
   None,  // Not selected
   Cold,  // selected but not near target
+  Warm,  // select and close to target
   Hot,   // selected and near target
   Found, // selected and on target
   Here,  // player did not find treasure in time
@@ -42,10 +44,23 @@ impl BoardType {
     match self {
       BoardType::None => COLOR_CELL,
       BoardType::Cold => COLOR_COLD,
+      BoardType::Warm => COLOR_WARM,
       BoardType::Hot => COLOR_HOT,
       BoardType::Found => COLOR_FOUND,
       BoardType::Here => COLOR_WARM,
     }
+  }
+}
+
+#[derive(PartialEq)]
+struct Point {
+  row: i8,
+  col: i8,
+}
+
+impl Point {
+  const fn new(row: i8, col: i8) -> Point {
+    Point { row, col }
   }
 }
 
@@ -70,44 +85,62 @@ fn main() {
   rl.set_target_fps(60);
 
   let mut board = [[BoardType::None; BOARD_CELLS]; BOARD_CELLS];
-  let treasure_pos = (3, 3);
+  let treasure = Point::new(3, 3);
   let mut game_state = GameState::Playing;
-  let mut digs_left = 3;
+  let mut digs_left = 4;
 
   while !rl.window_should_close() {
     //// Update
-    let mut hover_row = -1;
-    let mut hover_col = -1;
+    let mut hover_point = Point::new(-1, -1);
 
     let mouse_pos = rl.get_mouse_position();
     for row in 0..BOARD_CELLS {
       for col in 0..BOARD_CELLS {
         if cell_rect(row, col).check_collision_point_rec(mouse_pos) {
-          hover_row = row as i32;
-          hover_col = col as i32;
+          hover_point.row = row as i8;
+          hover_point.col = col as i8;
 
           break;
         }
       }
 
-      if hover_row != -1 {
+      if hover_point.row != -1 {
         break;
       }
     }
 
     match game_state {
       GameState::Playing => {
-        if hover_row != -1 && rl.is_mouse_button_released(MouseButton::MOUSE_BUTTON_LEFT) {
+        if hover_point.row != -1
+          && board[hover_point.row as usize][hover_point.col as usize] == BoardType::None
+          && rl.is_mouse_button_released(MouseButton::MOUSE_BUTTON_LEFT)
+        {
           digs_left -= 1;
 
-          if digs_left <= 0 {
-            board[treasure_pos.1][treasure_pos.0] = BoardType::Here;
+          let d = (hover_point.row - treasure.row).abs() + (hover_point.col - treasure.col).abs();
+          board[hover_point.row as usize][hover_point.col as usize] = match d {
+            0 => BoardType::Found,
+            1 => BoardType::Hot,
+            2..=3 => BoardType::Warm,
+            _ => BoardType::Cold,
+          };
+
+          if d == 0 {
+            game_state = GameState::Won;
+          }
+
+          if game_state == GameState::Playing && digs_left <= 0 {
+            board[treasure.row as usize][treasure.col as usize] = BoardType::Here;
             game_state = GameState::Loss;
           }
         }
       }
-      GameState::Loss => {}
-      GameState::Won => todo!(),
+      GameState::Loss => {
+        // restart button
+      }
+      GameState::Won => {
+        // restart button
+      }
     }
 
     //// Draw
@@ -121,17 +154,23 @@ fn main() {
       }
       GameState::Loss => {
         d.draw_text("You ran out of digs", 160, 50, 20, COLOR_TEXT);
+        // restart button
       }
-      GameState::Won => todo!(),
+      GameState::Won => {
+        d.draw_text("You found the treasure!", 135, 50, 20, COLOR_TEXT);
+        // restart button
+      }
     }
 
     for row in 0..BOARD_CELLS {
-      let is_hover_row = row as i32 == hover_row;
+      let is_hover_row = row as i8 == hover_point.row;
       for col in 0..BOARD_CELLS {
         // @TODO: this logic is wrong when I get to hot, warm, cold cells, but this is fine for now
         let mut color = board[row][col].color();
-        if is_hover_row && hover_col == (col as i32) {
-          color = COLOR_CELL_HOVER;
+        if is_hover_row && hover_point.col == (col as i8) {
+          color.r += 10;
+          color.g += 10;
+          color.b += 10;
         }
 
         d.draw_rectangle_rounded(cell_rect(row, col), 0.2, 8, color);
