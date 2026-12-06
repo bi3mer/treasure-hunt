@@ -42,6 +42,18 @@ impl BoardType {
     }
   }
 }
+/// Screen rectangle of the cell at `row`, `col`.
+fn cell_rect(row: usize, col: usize) -> Rectangle {
+  let x = (col as f32) * ((CELL_SIZE + CELL_GAP) as f32);
+  let y = (row as f32) * ((CELL_SIZE + CELL_GAP) as f32);
+
+  Rectangle::new(
+    x + (BOARD_LEFT as f32),
+    y + (BOARD_TOP as f32),
+    CELL_SIZE as f32,
+    CELL_SIZE as f32,
+  )
+}
 
 fn main() {
   let (mut rl, thread) = raylib::init()
@@ -51,27 +63,39 @@ fn main() {
   rl.set_target_fps(60);
 
   let mut board = [[BoardType::None; BOARD_CELLS]; BOARD_CELLS];
+  let treasure_pos = (3, 3);
 
   while !rl.window_should_close() {
-    // Update
+    //// Update
+    // Check if mouse is over a cell
+    let mut hover_row = -1;
+    let mut hover_col = -1;
 
-    // Draw
+    let mouse_pos = rl.get_mouse_position();
+    for row in 0..BOARD_CELLS {
+      for col in 0..BOARD_CELLS {
+        if cell_rect(row, col).check_collision_point_rec(mouse_pos) {
+          hover_row = row as i32;
+          hover_col = col as i32;
+        }
+      }
+    }
+
+    //// Draw
     let mut d = rl.begin_drawing(&thread);
     d.clear_background(COLOR_BACKGROUND);
     d.draw_text("Treasure Hunt", 150, 10, 30, COLOR_TEXT);
 
-    for y in 0..BOARD_CELLS {
-      for x in 0..BOARD_CELLS {
-        let _x = (x as f32) * ((CELL_SIZE + CELL_GAP) as f32);
-        let _y = (y as f32) * ((CELL_SIZE + CELL_GAP) as f32);
-        let r = Rectangle::new(
-          _x + (BOARD_LEFT as f32),
-          _y + (BOARD_TOP as f32),
-          CELL_SIZE as f32,
-          CELL_SIZE as f32,
-        );
+    for row in 0..BOARD_CELLS {
+      let is_hover_row = row as i32 == hover_row;
+      for col in 0..BOARD_CELLS {
+        // @TODO: this logic is wrong when I get to hot, warm, cold cells, but this is fine for now
+        let mut color = board[row][col].color();
+        if is_hover_row && hover_col == (col as i32) {
+          color = COLOR_CELL_HOVER;
+        }
 
-        d.draw_rectangle_rounded(r, 0.2, 8, board[y][x].color());
+        d.draw_rectangle_rounded(cell_rect(row, col), 0.2, 8, color);
       }
     }
   }
