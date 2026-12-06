@@ -7,7 +7,6 @@ const COLOR_BACKGROUND: Color = Color::new(244, 236, 216, 255);
 const COLOR_TEXT: Color = Color::new(59, 47, 30, 255);
 const COLOR_BORDER: Color = Color::new(138, 109, 59, 255);
 const COLOR_CELL: Color = Color::new(227, 201, 143, 255);
-const COLOR_CELL_HOVER: Color = Color::new(236, 214, 166, 255);
 const COLOR_BUTTON: Color = Color::new(239, 224, 187, 255);
 const COLOR_HOT: Color = Color::new(228, 87, 46, 255);
 const COLOR_WARM: Color = Color::new(243, 167, 18, 255);
@@ -85,9 +84,12 @@ fn main() {
   rl.set_target_fps(60);
 
   let mut board = [[BoardType::None; BOARD_CELLS]; BOARD_CELLS];
-  let treasure = Point::new(3, 3);
   let mut game_state = GameState::Playing;
-  let mut digs_left = 4;
+  let mut digs_left = 5;
+  let treasure = Point {
+    row: rl.get_random_value::<i32>(0..=BOARD_CELLS as i32 - 1) as i8,
+    col: rl.get_random_value::<i32>(0..=BOARD_CELLS as i32 - 1) as i8,
+  };
 
   while !rl.window_should_close() {
     //// Update
