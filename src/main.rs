@@ -53,7 +53,18 @@ impl BoardType {
       BoardType::Warm => COLOR_WARM,
       BoardType::Hot => COLOR_HOT,
       BoardType::Found => COLOR_FOUND,
-      BoardType::Here => COLOR_WARM,
+      BoardType::Here => COLOR_FOUND,
+    }
+  }
+
+  const fn label(&self) -> &'static str {
+    match self {
+      BoardType::None => "",
+      BoardType::Cold => "Cold",
+      BoardType::Warm => "Warm",
+      BoardType::Hot => "Hot",
+      BoardType::Found => "Found",
+      BoardType::Here => "Here",
     }
   }
 }
@@ -213,12 +224,6 @@ fn main() {
       GameState::Won => {
         d.draw_text("You found the treasure!", 135, 50, 20, COLOR_TEXT);
 
-        let color = if over_button {
-          COLOR_CELL
-        } else {
-          COLOR_BUTTON
-        };
-
         if restart_button(&mut d, over_button) {
           todo!("Restart logic");
         }
@@ -228,15 +233,27 @@ fn main() {
     for row in 0..BOARD_CELLS {
       let is_hover_row = row as i8 == hover_point.row;
       for col in 0..BOARD_CELLS {
-        // @TODO: this logic is wrong when I get to hot, warm, cold cells, but this is fine for now
-        let mut color = board[row][col].color();
+        let cell = board[row][col];
+        let mut color = cell.color();
         if is_hover_row && hover_point.col == (col as i8) {
           color.r += 10;
           color.g += 10;
           color.b += 10;
         }
 
-        d.draw_rectangle_rounded(cell_rect(row, col), 0.2, 8, color);
+        let rect = cell_rect(row, col);
+        d.draw_rectangle_rounded(rect, 0.2, 8, color);
+
+        if cell != BoardType::None {
+          draw_centered_text(
+            &mut d,
+            cell.label(),
+            (rect.x + rect.width / 2.0) as i32,
+            (rect.y + rect.height / 2.0) as i32,
+            20,
+            COLOR_TEXT,
+          );
+        }
       }
     }
   }
