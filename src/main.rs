@@ -21,6 +21,13 @@ const BOARD_TOP: i32 = 80;
 const BOARD_SIZE: i32 = BOARD_CELLS as i32 * CELL_SIZE + (BOARD_CELLS as i32 - 1) * CELL_GAP; // pixels per side
 const BOARD_LEFT: i32 = (SCREEN_WIDTH - BOARD_SIZE) / 2;
 
+const RESTART_BUTTON_REC: Rectangle = Rectangle {
+  x: (SCREEN_WIDTH - 160) as f32 / 2.0,
+  y: (BOARD_TOP + BOARD_SIZE + 30) as f32,
+  width: 160.0,
+  height: 44.0,
+};
+
 #[derive(PartialEq)]
 enum GameState {
   Playing,
@@ -76,6 +83,47 @@ fn cell_rect(row: usize, col: usize) -> Rectangle {
   )
 }
 
+fn draw_centered_text(
+  d: &mut RaylibDrawHandle,
+  text: &str,
+  center_x: i32,
+  center_y: i32,
+  font_size: i32,
+  color: Color,
+) {
+  // The default font's glyphs are font_size pixels tall.
+  let width = d.measure_text(text, font_size);
+  d.draw_text(
+    text,
+    center_x - width / 2,
+    center_y - font_size / 2,
+    font_size,
+    color,
+  );
+}
+
+fn restart_button(d: &mut RaylibDrawHandle, hovered: bool) -> bool {
+  d.draw_rectangle_rounded(
+    RESTART_BUTTON_REC,
+    0.25,
+    8,
+    if hovered { COLOR_CELL } else { COLOR_BUTTON },
+  );
+
+  d.draw_rectangle_rounded_lines_ex(RESTART_BUTTON_REC, 0.25, 8, 2.0, COLOR_BORDER);
+
+  draw_centered_text(
+    d,
+    "Play Again",
+    (RESTART_BUTTON_REC.x + RESTART_BUTTON_REC.width / 2.0) as i32,
+    (RESTART_BUTTON_REC.y + RESTART_BUTTON_REC.height / 2.0) as i32,
+    20,
+    COLOR_TEXT,
+  );
+
+  false
+}
+
 fn main() {
   let (mut rl, thread) = raylib::init()
     .size(SCREEN_WIDTH, SCREEN_HEIGHT)
@@ -110,6 +158,8 @@ fn main() {
         break;
       }
     }
+
+    let over_button = RESTART_BUTTON_REC.check_collision_point_rec(mouse_pos);
 
     match game_state {
       GameState::Playing => {
@@ -156,11 +206,22 @@ fn main() {
       }
       GameState::Loss => {
         d.draw_text("You ran out of digs", 160, 50, 20, COLOR_TEXT);
-        // restart button
+        if restart_button(&mut d, over_button) {
+          todo!("Restart logic");
+        }
       }
       GameState::Won => {
         d.draw_text("You found the treasure!", 135, 50, 20, COLOR_TEXT);
-        // restart button
+
+        let color = if over_button {
+          COLOR_CELL
+        } else {
+          COLOR_BUTTON
+        };
+
+        if restart_button(&mut d, over_button) {
+          todo!("Restart logic");
+        }
       }
     }
 
