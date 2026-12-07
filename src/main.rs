@@ -132,7 +132,7 @@ fn restart_button(d: &mut RaylibDrawHandle, hovered: bool) -> bool {
     COLOR_TEXT,
   );
 
-  false
+  hovered && d.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT)
 }
 
 fn main() {
@@ -145,7 +145,7 @@ fn main() {
   let mut board = [[BoardType::None; BOARD_CELLS]; BOARD_CELLS];
   let mut game_state = GameState::Playing;
   let mut digs_left = 5;
-  let treasure = Point {
+  let mut treasure = Point {
     row: rl.get_random_value::<i32>(0..=BOARD_CELLS as i32 - 1) as i8,
     col: rl.get_random_value::<i32>(0..=BOARD_CELLS as i32 - 1) as i8,
   };
@@ -198,17 +198,22 @@ fn main() {
           }
         }
       }
-      GameState::Loss => {
-        // restart button
-      }
-      GameState::Won => {
-        // restart button
-      }
+      _ => {}
     }
 
     //// Draw
     let mut d = rl.begin_drawing(&thread);
     d.clear_background(COLOR_BACKGROUND);
+
+    if game_state != GameState::Playing && restart_button(&mut d, over_button) {
+      game_state = GameState::Playing;
+      board.as_flattened_mut().fill(BoardType::None);
+      digs_left = 5;
+
+      treasure.col = d.get_random_value::<i32>(0..=BOARD_CELLS as i32 - 1) as i8;
+      treasure.row = d.get_random_value::<i32>(0..=BOARD_CELLS as i32 - 1) as i8;
+    }
+
     d.draw_text("Treasure Hunt", 144, 10, 30, COLOR_TEXT);
 
     match game_state {
@@ -217,16 +222,9 @@ fn main() {
       }
       GameState::Loss => {
         d.draw_text("You ran out of digs", 160, 50, 20, COLOR_TEXT);
-        if restart_button(&mut d, over_button) {
-          todo!("Restart logic");
-        }
       }
       GameState::Won => {
         d.draw_text("You found the treasure!", 135, 50, 20, COLOR_TEXT);
-
-        if restart_button(&mut d, over_button) {
-          todo!("Restart logic");
-        }
       }
     }
 
