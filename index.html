@@ -1,0 +1,65 @@
+<!-- Generated with Claude -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Treasure Hunt</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #f4ecd8; /* COLOR_BACKGROUND in src/main.rs */
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      canvas {
+        display: block;
+        outline: none;
+      }
+      #status {
+        position: absolute;
+        color: #3b2f1e; /* COLOR_TEXT */
+        font: 16px sans-serif;
+        text-align: center;
+        max-width: 520px;
+        padding: 0 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="canvas"
+      width="520"
+      height="600"
+      oncontextmenu="event.preventDefault()"
+      tabindex="-1"
+    ></canvas>
+    <div id="status">Loading...</div>
+
+    <script>
+      const status = document.getElementById("status");
+
+      // The game needs JavaScript Promise Integration (JSPI) to run its loop.
+      if (typeof WebAssembly.Suspending !== "function") {
+        status.textContent =
+          "This browser does not support WebAssembly JSPI, which the game needs. " +
+          "Try a recent version of Chrome, Edge, or Firefox.";
+      }
+
+      var Module = {
+        canvas: document.getElementById("canvas"),
+        onRuntimeInitialized() {
+          status.remove();
+        },
+        print: (text) => console.log(text),
+        printErr: (text) => console.error(text),
+      };
+    </script>
+    <script async src="treasure-hunt.js"></script>
+  </body>
+</html>

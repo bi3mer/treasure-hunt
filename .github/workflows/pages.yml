@@ -1,0 +1,73 @@
+# Build the game for the web and deploy it to GitHub Pages on every push to main.
+#
+# raylib-rs builds for the web through Emscripten (wasm32-unknown-emscripten).
+# The game's blocking `while !rl.window_should_close()` loop needs JSPI
+# (-sJSPI) to yield to the browser each frame. ASYNCIFY, the usual choice,
+# fails to link because Rust's emscripten target always uses wasm exceptions.
+name: Deploy to Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the Rust emscripten target
+        run: rustup target add wasm32-unknown-emscripten
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 5.0.7
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: wasm-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build
+        env:
+          EMCC_CFLAGS: -O3 -sUSE_GLFW=3 -sWASM=1 -sJSPI -sGL_ENABLE_GET_PROC_ADDRESS=1
+        run: |
+          # bindgen (used by raylib-sys) needs Emscripten's C headers.
+          export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$EMSDK/upstream/emscripten/cache/sysroot"
+          cargo build --release --target wasm32-unknown-emscripten
+
+      - name: Assemble site
+        run: |
+          mkdir site
+          cp index.html site/
+          cp target/wasm32-unknown-emscripten/release/treasure-hunt.js site/
+          cp target/wasm32-unknown-emscripten/release/treasure_hunt.wasm site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
